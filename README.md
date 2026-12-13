@@ -1,86 +1,88 @@
-# 🎓 CampusPay — Practical TDD Relay Lab (CM3)
+# CampusPay — TDD Relay Lab (CM3)
 
-Welcome to the **CampusPay** engineering lab for **Engineering Tools (EPITA)**!  
-In this lab, your team of 3 engineers will build and test a student digital wallet and payment service using strict **Test-Driven Development (TDD)** and **PyTest**.
+CampusPay is a small student wallet and payment service I built for **TP 3 of the Engineering Tools course at EPITA**. I built it test-first, with **Test-Driven Development** and **pytest**: for every feature, the failing tests were written and committed before the code that makes them pass.
 
----
+The lab is designed for a team of three students taking turns. I did it on my own, so I played all three roles (A, B and C) and kept the same relay order in the commit history.
 
-## 🚀 Quickstart: Local Environment Setup
+## What it does
 
-We use [`uv`](https://docs.astral.sh/uv/) for lightning-fast Python dependency management.
+- **Wallets:** each student has a wallet with a balance in cents and a profile (`standard` or `boursier`). Negative balances and unknown profiles are rejected.
+- **Discounts:** boursier students get 20% off; standard students pay full price.
+- **Transfers:** money can be moved between wallets. Transfers are atomic: if anything is wrong (not enough money, unknown account, invalid amount), neither balance changes.
+- **Payments with notifications:** a payment applies the discount, charges the wallet and sends a notification to an external HTTP API. If the notification fails, the payment is rolled back.
+
+## Project structure
+
+```
+campuspay/
+├── pyproject.toml
+├── src/campuspay/
+│   ├── exceptions.py    # custom errors (InsufficientFundsError, etc.)
+│   ├── wallet.py        # Wallet model + discount calculation
+│   ├── repository.py    # in-memory wallet store + atomic transfers
+│   └── service.py       # payments + HTTP notifications
+└── tests/
+    ├── conftest.py          # shared fixtures: empty_repo, funded_repo
+    ├── test_wallet.py       # Cycle 1
+    ├── test_repository.py   # Cycle 2
+    └── test_service.py      # Cycle 3 (+ Cycle 4 edge cases)
+```
+
+## Getting started
+
+The project uses [`uv`](https://docs.astral.sh/uv/) to manage dependencies.
 
 ```bash
-# 1. Install dependencies into virtualenv
+# install the project and the dev tools (pytest, pytest-cov)
 uv sync --extra dev
 
-# 2. Run test suite
+# run all the tests
 uv run pytest
 
-# 3. Run coverage report with branch analysis
+# run the tests with a branch coverage report
 uv run pytest --cov=src --cov-branch --cov-report=term-missing
 ```
 
----
+The tests never reach the real internet. Every HTTP call is replaced with a fake using pytest's `monkeypatch`, so the suite runs offline in well under a second.
 
-## 🔁 The TDD Relay Workflow
+## How it was built
 
-Your team works in a strict **Red-Green-Refactor Ping-Pong Relay**:
+The work is split into cycles. Each cycle has a RED step (write tests that fail) and a GREEN step (write the code that makes them pass):
 
-```
-+-----------------------------------------------------------------------------------------+
-|  [Cycle 1 : Models & Parametrize]                                                       |
-|    • Student A writes tests in tests/test_wallet.py (RED)                               |
-|    • Student B implements logic in src/campuspay/wallet.py (GREEN)                      |
-|                                                                                         |
-|  [Cycle 2 : In-Memory Store & Fixtures]                                                 |
-|    • Student B writes tests in tests/test_repository.py & conftest.py (RED)             |
-|    • Student C implements store in src/campuspay/repository.py (GREEN)                 |
-|                                                                                         |
-|  [Cycle 3 : Mocking & Services]                                                         |
-|    • Student C writes tests in tests/test_service.py using monkeypatch (RED)           |
-|    • Student A implements service in src/campuspay/service.py (GREEN)                   |
-|                                                                                         |
-|  [Cycle 4 : Coverage & Quality Gate]                                                    |
-|    • All three engineers run: uv run pytest --cov=src --cov-branch                      |
-|    • Target: Reach >= 85% branch coverage!                                             |
-+-----------------------------------------------------------------------------------------+
-```
+| Cycle | Focus | Tests (RED) | Code (GREEN) |
+| :--- | :--- | :--- | :--- |
+| 1 | Wallet model & parametrized discounts | `tests/test_wallet.py` | `src/campuspay/wallet.py` |
+| 2 | In-memory store, fixtures & atomic transfers | `tests/conftest.py`, `tests/test_repository.py` | `src/campuspay/repository.py` |
+| 3 | External notifications & mocking with `monkeypatch` | `tests/test_service.py` | `src/campuspay/service.py` |
+| 4 | Quality gate: extra edge cases & coverage | `tests/test_service.py` | — |
 
----
+### Commit history
 
-## 📝 Commit Conventions
+Every step has its own commit, so you can check out any RED commit and watch the tests fail:
 
-Every stage must be evidenced in your Git commit history:
+| Commit | Step |
+| :--- | :--- |
+| `aabed65` | chore: initial CampusPay starter kit |
+| `fde0077` | test(cycle1): add tests for wallet validation and parametrized discounts |
+| `eca670b` | feat(cycle1): implement wallet validation and discount logic |
+| `cca1760` | test(cycle2): add repo fixtures and atomic transfer tests |
+| `be2ec86` | feat(cycle2): implement WalletRepository in-memory store and transfer |
+| `560d80d` | test(cycle3): add mocked notification and payment integration tests |
+| `21a137d` | feat(cycle3): implement resilient PaymentService |
+| `[sha]` | chore(cycle4): add edge-case tests, reach 100% branch coverage |
 
-```bash
-# Student A (RED)
-git commit -m "test(cycle1): add tests for wallet validation and parametrized discounts"
+## Results
 
-# Student B (GREEN)
-git commit -m "feat(cycle1): implement wallet validation and discount calculation"
+- **36 tests**, all passing
+- **100% branch coverage** across `src/campuspay` (the target was 85%)
 
-# Student B (RED)
-git commit -m "test(cycle2): add repo fixtures and atomic transfer tests"
+The full coverage output and the written answers are in the lab report.
 
-# Student C (GREEN)
-git commit -m "feat(cycle2): implement WalletRepository in-memory store and transfer"
+## Notes
 
-# Student C (RED)
-git commit -m "test(cycle3): add mocked notification and payment integration tests"
+- The starter kit's network-failure test expected the error message to contain `"unreachable"`, but the specification says the service must raise `"Failed to reach notification gateway"`. I changed the test to match the specification.
+- Beyond the tests listed in the lab instructions, I added extra boundary and failure cases: transferring an exact balance, a zero amount, an unknown receiver, a request timeout, an empty API key, and a refund after a failed notification.
 
-# Student A (GREEN)
-git commit -m "feat(cycle3): implement resilient PaymentService"
+## Submission
 
-# All together
-git commit -m "chore(cycle4): reach 90% branch coverage"
-```
-
----
-
-## 🏆 Submission
-
-When completed:
-1. Push your code to your team's GitHub repository.
-2. In your running `guelmimcq` terminal prompt, paste your GitHub repository URL:
-   `https://github.com/<your-username>/campuspay`
-3. Prepare for your **30-minute individual checkout** with the instructor!
+The repository URL (`https://github.com/sumesh18/campuspay`) was submitted through the `guelmimcq` terminal client.
