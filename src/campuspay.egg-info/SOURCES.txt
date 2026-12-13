@@ -1,0 +1,15 @@
+README.md
+pyproject.toml
+src/campuspay/__init__.py
+src/campuspay/exceptions.py
+src/campuspay/repository.py
+src/campuspay/service.py
+src/campuspay/wallet.py
+src/campuspay.egg-info/PKG-INFO
+src/campuspay.egg-info/SOURCES.txt
+src/campuspay.egg-info/dependency_links.txt
+src/campuspay.egg-info/requires.txt
+src/campuspay.egg-info/top_level.txt
+tests/test_repository.py
+tests/test_service.py
+tests/test_wallet.py
