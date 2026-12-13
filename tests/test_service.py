@@ -7,6 +7,7 @@ Lead Implementation Engineer: Student A
 import pytest
 import requests
 from campuspay.exceptions import (
+    AccountNotFoundError,
     InsufficientFundsError,
     MissingApiKeyError,
     NotificationFailedError,
@@ -194,3 +195,41 @@ def test_pay_with_discount_notification_failure_refunds(monkeypatch, funded_repo
         service.pay_with_discount("alice.epita", 1000, "Algorithms Book")
 
     assert funded_repo.get_wallet("alice.epita").balance_cents == 5000
+
+
+# ==============================================================================
+# Cycle 4: Extra edge cases (whole team)
+# ==============================================================================
+
+def test_pay_unknown_student_raises(monkeypatch, funded_repo):
+    """Verify that paying from an unregistered account raises AccountNotFoundError."""
+    monkeypatch.setenv("CAMPUSPAY_API_KEY", "test_key")
+    monkeypatch.setattr(requests, "post", forbid_network)
+    service = PaymentService(funded_repo)
+
+    with pytest.raises(AccountNotFoundError):
+        service.pay_with_discount("ghost.user", 1000, "Coffee")
+
+
+def test_pay_negative_amount_raises(monkeypatch, funded_repo):
+    """Verify that a negative price is rejected and no balance changes."""
+    monkeypatch.setenv("CAMPUSPAY_API_KEY", "test_key")
+    monkeypatch.setattr(requests, "post", forbid_network)
+    service = PaymentService(funded_repo)
+
+    with pytest.raises(ValueError, match="negative"):
+        service.pay_with_discount("alice.epita", -1000, "Refund trick")
+
+    assert funded_repo.get_wallet("alice.epita").balance_cents == 5000
+
+
+def test_pay_missing_api_key_refunds(monkeypatch, funded_repo):
+    """Verify that a missing API key also rolls the payment back."""
+    monkeypatch.delenv("CAMPUSPAY_API_KEY", raising=False)
+    monkeypatch.setattr(requests, "post", forbid_network)
+    service = PaymentService(funded_repo)
+
+    with pytest.raises(MissingApiKeyError):
+        service.pay_with_discount("bob.epita", 1000, "Sandwich")
+
+    assert funded_repo.get_wallet("bob.epita").balance_cents == 2000
